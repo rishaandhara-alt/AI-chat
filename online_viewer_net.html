@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Nexus | Pure Math & Threads</title>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #3b82f6;
+            --accent-glow: rgba(59, 130, 246, 0.5);
+            --user-msg: #2563eb;
+            --ai-msg: #1e293b;
+            --danger: #ef4444;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh;
+            background-image: radial-gradient(circle at top right, #1e293b, #0f172a);
+            overflow: hidden;
+        }
+
+        .chat-container {
+            width: 95%; max-width: 1100px; height: 92vh;
+            background: var(--panel-bg);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            display: flex; flex-direction: column;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .chat-header {
+            padding: 20px 30px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+
+        .chat-header h1 { font-size: 1.5rem; text-shadow: 0 0 15px var(--accent-glow); letter-spacing: 2px; font-weight: 800; }
+
+        .header-actions { display: flex; gap: 10px; align-items: center; }
+
+        .model-selector {
+            background: #0f172a; color: white; border: 1px solid var(--accent);
+            padding: 8px 15px; border-radius: 10px; font-size: 0.85rem; cursor: pointer;
+            outline: none; transition: 0.3s;
+        }
+
+        .new-chat-btn {
+            background: transparent; border: 1px solid var(--danger); color: var(--danger);
+            padding: 8px 15px; border-radius: 10px; font-size: 0.85rem; font-weight: bold;
+            cursor: pointer; transition: 0.3s;
+        }
+        .new-chat-btn:hover { background: var(--danger); color: white; }
+
+        .chat-messages {
+            flex-grow: 1; padding: 30px; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 24px;
+        }
+
+        .message {
+            max-width: 85%; padding: 18px 24px; border-radius: 15px;
+            line-height: 1.7; font-size: 1rem;
+            white-space: pre-wrap;
+            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            background: var(--user-msg); align-self: flex-end;
+            border-bottom-right-radius: 4px;
+            box-shadow: 0 4px 15px rgba(37, 99, 235, 0.3);
+        }
+
+        .message.ai {
+            background: var(--ai-msg); align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .chat-input-area {
+            padding: 30px; border-top: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(15, 23, 42, 0.5); border-bottom-left-radius: 20px; border-bottom-right-radius: 20px;
+        }
+
+        .input-row { display: flex; gap: 15px; }
+
+        input[type="text"] {
+            flex-grow: 1; padding: 16px 20px; border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: rgba(0, 0, 0, 0.4); color: white; font-size: 1.05rem; outline: none;
+        }
+
+        input[type="text"]:focus { border-color: var(--accent); background: rgba(0, 0, 0, 0.6); }
+
+        .send-btn {
+            padding: 0 35px; border-radius: 12px; border: none;
+            background: var(--accent); color: white; font-weight: bold;
+            cursor: pointer; transition: 0.2s; text-transform: uppercase;
+        }
+        .send-btn:hover { background: #2563eb; transform: scale(1.02); }
+        .send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .footer-stats {
+            display: flex; justify-content: space-between; font-size: 0.75rem;
+            color: var(--text-muted); font-family: 'Courier New', monospace; margin-top: 12px;
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="chat-container">
+        <div class="chat-header">
+            <h1>AI NEXUS</h1>
+            <div class="header-actions">
+                <button class="new-chat-btn" onclick="resetChat()">+ NEW CHAT</button>
+                <select class="model-selector" id="modelSelect">
+                    <option value="llama3.1-8b">⚡ Llama 3.1 8B</option>
+                    <option value="qwen-3-235b-a22b-instruct-2507">🧠 Qwen 3 235B</option>
+                </select>
+            </div>
+        </div>
+        
+        <div id="chatMessages" class="chat-messages">
+            <div class="message ai">Cerebras Intelligence Node Ready. Markdown is disabled, but Auto-LaTeX is running. 
+
+Try asking for the Riemann Hypothesis or a complex integral.</div>
+        </div>
+        
+        <div class="chat-input-area">
+            <div class="input-row">
+                <input type="text" id="userInput" placeholder="Ask a mathematical question..." autocomplete="off">
+                <button id="sendBtn" class="send-btn">Run</button>
+            </div>
+            <div class="footer-stats">
+                <span id="status">STATUS: IDLE</span>
+                <span>LATENCY: <span id="speed" style="color:#10b981">0ms</span></span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_KEY = "csk-9cwwrkjfw3495yhfkxnft46myc29pt9f2k2eynn28jrce3th";
+        const API_URL = "https://api.cerebras.ai/v1/chat/completions";
+
+        const chatMessages = document.getElementById('chatMessages');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const modelSelect = document.getElementById('modelSelect');
+        const statusText = document.getElementById('status');
+        const speedDisplay = document.getElementById('speed');
+
+        // Internal message storage to maintain context
+        let messageHistory = [];
+
+        function appendMessage(content, sender) {
+            const msgDiv = document.createElement('div');
+            msgDiv.classList.add('message', sender);
+            msgDiv.textContent = content;
+
+            chatMessages.appendChild(msgDiv);
+            
+            // Re-render LaTeX immediately
+            renderMathInElement(msgDiv, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\\(', right: '\\)', display: false},
+                    {left: '\\[', right: '\\]', display: true}
+                ],
+                throwOnError: false
+            });
+
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function resetChat() {
+            chatMessages.innerHTML = `<div class="message ai">Thread cleared. New session started.</div>`;
+            messageHistory = [];
+            statusText.textContent = "STATUS: IDLE";
+            speedDisplay.textContent = "0ms";
+            renderMathInElement(chatMessages);
+        }
+
+        async function sendMessage() {
+            const text = userInput.value.trim();
+            if (!text) return;
+
+            appendMessage(text, 'user');
+            messageHistory.push({ role: "user", content: text });
+            
+            userInput.value = '';
+            sendBtn.disabled = true;
+            statusText.textContent = "STATUS: CALCULATING...";
+            
+            const start = performance.now();
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: {
+                        "Authorization": `Bearer ${API_KEY}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        model: modelSelect.value,
+                        messages: messageHistory
+                    })
+                });
+
+                const data = await response.json();
+                const latency = (performance.now() - start).toFixed(0);
+
+                if (data.choices && data.choices[0]) {
+                    const aiContent = data.choices[0].message.content;
+                    appendMessage(aiContent, 'ai');
+                    messageHistory.push({ role: "assistant", content: aiContent });
+                    
+                    speedDisplay.textContent = `${latency}ms`;
+                    statusText.textContent = "STATUS: IDLE";
+                }
+            } catch (err) {
+                appendMessage("CRITICAL ERROR: " + err.message, 'ai');
+                statusText.textContent = "STATUS: ERROR";
+            } finally {
+                sendBtn.disabled = false;
+            }
+        }
+
+        sendBtn.addEventListener('click', sendMessage);
+        userInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') sendMessage(); });
+
+        // Initial render for placeholder text
+        renderMathInElement(document.body);
+    </script>
+</body>
+</html>
